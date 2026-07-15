@@ -1,0 +1,29 @@
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environments
+env/
+venv/
+.venv/
+
+# Environment variables and credentials
+.env
+*.env
+credentials.json
+service-account*.json
+*.pem
+*.key
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+
+# Test and coverage files
+htmlcov/
+.coverage
+
+# Local backups
+*.backup

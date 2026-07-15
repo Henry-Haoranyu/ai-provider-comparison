@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block title %}AI Provider Comparison{% endblock %}
+
+{% block content %}
+<div class="text-center">
+    <h2 style="color:#333; margin-bottom:2rem;">
+        AI Provider Comparison
+    </h2>
+</div>
+
+<div class="user-info">
+    <h3>Welcome, {{ user.username }}!</h3>
+    <p>You are successfully logged in to your account.</p>
+    <p><strong>Email:</strong> {{ user.email }}</p>
+    <p>
+        <strong>Member since:</strong>
+        {{ user.created_at.strftime('%B %d, %Y') }}
+    </p>
+</div>
+
+<div class="user-info" style="margin-top:2rem;">
+    <h3>Ask all AI providers</h3>
+
+    <p style="color:#666;">
+        Your question will be sent to Yqcloud, PollinationsAI,
+        and OperaAria at the same time.
+    </p>
+
+    <textarea
+        id="message"
+        rows="5"
+        style="width:100%; padding:12px; box-sizing:border-box;"
+        placeholder="Ask something..."
+    ></textarea>
+
+    <br><br>
+
+    <button
+        id="send-button"
+        onclick="askAI()"
+        class="btn-secondary"
+    >
+        Compare Answers
+    </button>
+
+    <p id="status" style="margin-top:1rem;"></p>
+</div>
+
+<div
+    id="results"
+    style="
+        display:grid;
+        grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));
+        gap:1rem;
+        margin-top:2rem;
+    "
+></div>
+
+<div class="btn-group" style="margin-top:2rem;">
+    <a href="{{ url_for('profile') }}" class="btn-secondary">
+        View Profile
+    </a>
+
+    <a href="{{ url_for('logout') }}" class="btn-secondary">
+        Logout
+    </a>
+</div>
+
+<script>
+function escapeHtml(value) {
+    const div = document.createElement("div");
+    div.textContent = value ?? "";
+    return div.innerHTML;
+}
+
+function createResultCard(result) {
+    const success = result.success === true;
+
+    const borderColor = success ? "#28a745" : "#dc3545";
+    const statusText = success ? "Success" : "Failed";
+    const statusColor = success ? "#166534" : "#991b1b";
+
+    const content = success
+        ? escapeHtml(result.answer)
+        : escapeHtml(result.error || "Unknown error");
+
+    const responseTime =
+        result.response_time === null ||
+        result.response_time === undefined
+            ? "N/A"
+            : `${result.response_time} seconds`;
+
+    return `
+        <div style="
+            border:2px solid ${borderColor};
+            border-radius:12px;
+            padding:18px;
+            background:white;
+            min-height:220px;
+            box-shadow:0 4px 12px rgba(0,0,0,0.08);
+        ">
+            <h3 style="margin-top:0;">
+                ${escapeHtml(result.provider)}
+            </h3>
+
+            <p>
+                <strong>Model:</strong>
+                ${escapeHtml(result.model)}
+            </p>
+
+            <p>
+                <strong>Status:</strong>
+                <span style="color:${statusColor};">
+                    ${statusText}
+                </span>
+            </p>
+
+            <p>
+                <strong>Response time:</strong>
+                ${responseTime}
+            </p>
+
+            <hr>
+
+            <div style="
+                white-space:pre-wrap;
+                overflow-wrap:anywhere;
+                line-height:1.5;
+            ">${content}</div>
+        </div>
+    `;
+}
+
+async function askAI() {
+    const messageBox = document.getElementById("message");
+    const statusBox = document.getElementById("status");
+    const resultsBox = document.getElementById("results");
+    const sendButton = document.getElementById("send-button");
+
+    const message = messageBox.value.trim();
+
+    if (!message) {
+        statusBox.innerText = "Please enter a question.";
+        return;
+    }
+
+    sendButton.disabled = true;
+    sendButton.innerText = "Comparing...";
+    statusBox.innerText = "Calling all three providers...";
+    resultsBox.innerHTML = "";
+
+    try {
+        const response = await fetch("/ask", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ message })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || `HTTP ${response.status}`);
+        }
+
+        if (!Array.isArray(data.results)) {
+            throw new Error("The server returned an invalid response.");
+        }
+
+        resultsBox.innerHTML = data.results
+            .map(createResultCard)
+            .join("");
+
+        const successCount = data.results.filter(
+            result => result.success
+        ).length;
+
+        statusBox.innerText =
+            `${successCount} of ${data.results.length} providers responded successfully.`;
+
+    } catch (error) {
+        statusBox.innerText = `Error: ${error.message}`;
+    } finally {
+        sendButton.disabled = false;
+        sendButton.innerText = "Compare Answers";
+    }
+}
+</script>
+{% endblock %}
